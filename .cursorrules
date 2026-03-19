@@ -53,3 +53,9 @@ Never use __import__() inline — always import at the top of the file.
 Payload field names are contracts between layers — never rename them. 
 metric events always store numeric value under payload['value'] as float.
 trace events always store duration under payload['duration'] as float.
+
+
+ChromaDB has no async client. All ChromaDB calls are synchronous.
+Never use await on ChromaDB operations.
+Never leave dead code — unused classes, unused functions, 
+unused variables must be removed in the same step they are identified.
