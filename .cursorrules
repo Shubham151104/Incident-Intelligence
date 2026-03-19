@@ -1,0 +1,55 @@
+Project: incident-intel
+Language: Python 3.11+
+Framework: FastAPI with asyncio throughout
+
+ABSOLUTE RULES — never violate these:
+- All I/O must be async. Never use synchronous Redis, Postgres, or HTTP calls.
+- Redis client is always redis.asyncio, never the sync redis client.
+- All data crossing module boundaries must be a Pydantic model, never a raw dict.
+- NormalisedEvent in ingestion/schema.py is the single source of truth for event shape. Never redefine it.
+- Never use UPDATE on the incidents table. Append-only event sourcing only.
+- All external services (Redis, Postgres, OpenAI, ChromaDB) must be injectable dependencies — never instantiated inside a function.
+- Tests mock all external services. Never make real network calls in tests.
+- Environment variables come only from config/settings.py. Never call os.environ directly.
+
+ARCHITECTURE LAYERS (data flows top to bottom):
+1. ingestion/ — receives raw signals, normalises to NormalisedEvent, publishes to Redis Streams
+2. processing/ — consumes events, runs anomaly detection, causal chaining, blast radius
+3. ai/ — assembles context, calls OpenAI, validates response schema, manages RAG store
+4. storage/ — writes to Redis TSDB and Postgres, reads for API queries
+5. output/ — WebSocket broadcast, alert dispatch, REST API routes
+
+NAMING CONVENTIONS:
+- Classes: PascalCase
+- Async functions: always prefix with "async def", never use sync equivalents
+- Redis keys: use colons as separators e.g. metrics:{service}:{metric}
+- Stream name: events:raw
+- Consumer group prefix: cg:
+
+DEPENDENCIES BETWEEN LAYERS:
+- ingestion/ has zero imports from other project layers
+- processing/ imports only from ingestion/ and storage/
+- ai/ imports from processing/ and storage/
+- output/ imports from all layers
+- Never import downward (output importing from ai is fine, ai importing from output is never fine)
+
+TECH STACK:
+- FastAPI for HTTP and WebSocket
+- redis.asyncio for all Redis operations
+- asyncpg for Postgres
+- chromadb for vector storage
+- openai (v1+ client) for LLM and embeddings
+- pydantic v2 for all data models
+- pytest + pytest-asyncio for tests
+- httpx for outbound HTTP
+
+
+
+Always add every imported package to requirements.txt in the same step it is first used.
+Always use fully qualified type annotations — Dict[str, Any] not Dict, List[str] not List, Optional[str] not Optional.
+
+
+Never use __import__() inline — always import at the top of the file.
+Payload field names are contracts between layers — never rename them. 
+metric events always store numeric value under payload['value'] as float.
+trace events always store duration under payload['duration'] as float.
